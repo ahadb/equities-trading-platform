@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Blotter WebSocket Stream</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+        }
+        #status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .connected {
+            background: #4caf50;
+            color: white;
+        }
+        .disconnected {
+            background: #f44336;
+            color: white;
+        }
+        #data {
+            background: #252526;
+            padding: 15px;
+            border-radius: 5px;
+            max-height: 600px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #007acc;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+        button:hover {
+            background: #005a9e;
+        }
+    </style>
+</head>
+<body>
+    <h1>Blotter WebSocket Stream</h1>
+    <button id="connectBtn" onclick="connect()">Connect</button>
+    <button id="disconnectBtn" onclick="disconnect()" disabled>Disconnect</button>
+    
+    <div id="status" class="disconnected">Disconnected</div>
+    
+    <h2>Streaming Data:</h2>
+    <div id="data">Waiting to connect...</div>
+
+    <script>
+        let ws = null;
+        const statusDiv = document.getElementById('status');
+        const dataDiv = document.getElementById('data');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+
+        function connect() {
+            // Change protocol from http to ws
+            const wsUrl = window.location.protocol === 'https:' 
+                ? 'wss://localhost:8000/blotter/stream'
+                : 'ws://localhost:8000/blotter/stream';
+            
+            console.log('Attempting to connect to:', wsUrl);
+            statusDiv.textContent = 'Connecting...';
+            statusDiv.className = 'disconnected';
+            
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = function() {
+                statusDiv.textContent = 'Connected';
+                statusDiv.className = 'connected';
+                connectBtn.disabled = true;
+                disconnectBtn.disabled = false;
+                dataDiv.textContent = 'Connected! Waiting for data...\n\n';
+            };
+
+            ws.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                const timestamp = new Date().toLocaleTimeString();
+                dataDiv.textContent = `[${timestamp}] Received:\n${JSON.stringify(data, null, 2)}\n\n` + dataDiv.textContent;
+            };
+
+            ws.onerror = function(error) {
+                console.error('WebSocket error:', error);
+                statusDiv.textContent = 'Error connecting. Check console (F12) for details.';
+                statusDiv.className = 'disconnected';
+                dataDiv.textContent = 'Error: Could not connect to ws://localhost:8000/blotter/stream\n\nMake sure:\n1. Server is running (uv run python -m trading_platform.main)\n2. Server is on port 8000\n3. Check browser console (F12) for details\n\n' + dataDiv.textContent;
+            };
+
+            ws.onclose = function() {
+                statusDiv.textContent = 'Disconnected';
+                statusDiv.className = 'disconnected';
+                connectBtn.disabled = false;
+                disconnectBtn.disabled = true;
+                dataDiv.textContent = 'Disconnected.\n' + dataDiv.textContent;
+            };
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+
+        // Auto-connect on page load
+        window.onload = function() {
+            connect();
+        };
+    </script>
+</body>
+</html>
+
